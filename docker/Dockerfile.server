@@ -1,0 +1,26 @@
+# 后端：Maven 编译 JAR，JRE 单独容器对内 :8080
+FROM maven:3.9.9-eclipse-temurin-11 AS build
+WORKDIR /src/exam-server
+COPY docker/maven-settings.xml /root/.m2/settings.xml
+COPY exam-server/ ./
+RUN mvn -B -DskipTests package \
+ && JAR=$(ls target/exam-server-*.jar | grep -v original | head -n 1) \
+ && cp "$JAR" /tmp/exam-server.jar
+
+FROM eclipse-temurin:11-jre-jammy
+ENV TZ=Asia/Shanghai \
+    JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8 \
+    SPRING_PROFILES_ACTIVE=h2 \
+    EXAM_PDF_FONT_PATH=/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fonts-noto-cjk \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /opt/exam/exam-server/data
+
+COPY --from=build /tmp/exam-server.jar /opt/exam/exam-server/exam-server.jar
+
+EXPOSE 8080
+VOLUME ["/opt/exam/exam-server/data"]
+WORKDIR /opt/exam/exam-server
+ENTRYPOINT ["java", "-jar", "/opt/exam/exam-server/exam-server.jar", "--server.address=0.0.0.0", "--server.port=8080"]

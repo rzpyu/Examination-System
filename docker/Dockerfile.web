@@ -1,0 +1,22 @@
+# 前端：Node 编译 dist，Nginx 非 root 运行（兼容只读根文件系统）
+FROM node:18-bookworm-slim AS build
+WORKDIR /src/exam-web
+RUN npm config set registry https://registry.npmmirror.com
+COPY exam-web/package.json exam-web/package-lock.json* ./
+RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+COPY exam-web/ ./
+RUN npm run build
+
+FROM nginx:1.20-alpine
+COPY docker/nginx-main.conf /etc/nginx/nginx.conf
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/nginx-entrypoint.sh /nginx-entrypoint.sh
+COPY --from=build /src/exam-web/dist /opt/exam/exam-web/dist
+RUN sed -i 's/\r$//' /nginx-entrypoint.sh /etc/nginx/nginx.conf /etc/nginx/conf.d/default.conf \
+ && chmod +x /nginx-entrypoint.sh \
+ && mkdir -p /tmp/nginx \
+ && chown -R nginx:nginx /opt/exam /tmp/nginx
+
+USER nginx
+EXPOSE 8080
+ENTRYPOINT ["/nginx-entrypoint.sh"]

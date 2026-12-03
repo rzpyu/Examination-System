@@ -1,0 +1,23 @@
+-- Restrictive deletion guards. Back up first; abort if any existing orphan is found.
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='student' AND constraint_name='fk_student_user_id')=0, 'ALTER TABLE student ADD CONSTRAINT fk_student_user_id FOREIGN KEY (user_id) REFERENCES sys_user(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='student' AND constraint_name='fk_student_class_id')=0, 'ALTER TABLE student ADD CONSTRAINT fk_student_class_id FOREIGN KEY (class_id) REFERENCES school_class(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='exam_class' AND constraint_name='fk_exam_class_class_id')=0, 'ALTER TABLE exam_class ADD CONSTRAINT fk_exam_class_class_id FOREIGN KEY (class_id) REFERENCES school_class(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='exam_record' AND constraint_name='fk_exam_record_student_id')=0, 'ALTER TABLE exam_record ADD CONSTRAINT fk_exam_record_student_id FOREIGN KEY (student_id) REFERENCES student(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='exam_student' AND constraint_name='fk_exam_student_student_id')=0, 'ALTER TABLE exam_student ADD CONSTRAINT fk_exam_student_student_id FOREIGN KEY (student_id) REFERENCES student(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='student_knowledge_stat' AND constraint_name='fk_student_knowledge_stat_student_id')=0, 'ALTER TABLE student_knowledge_stat ADD CONSTRAINT fk_student_knowledge_stat_student_id FOREIGN KEY (student_id) REFERENCES student(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='knowledge_point' AND constraint_name='fk_knowledge_point_created_by')=0, 'ALTER TABLE knowledge_point ADD CONSTRAINT fk_knowledge_point_created_by FOREIGN KEY (created_by) REFERENCES sys_user(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='question' AND constraint_name='fk_question_created_by')=0, 'ALTER TABLE question ADD CONSTRAINT fk_question_created_by FOREIGN KEY (created_by) REFERENCES sys_user(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='exam_paper' AND constraint_name='fk_exam_paper_created_by')=0, 'ALTER TABLE exam_paper ADD CONSTRAINT fk_exam_paper_created_by FOREIGN KEY (created_by) REFERENCES sys_user(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='exam' AND constraint_name='fk_exam_created_by')=0, 'ALTER TABLE exam ADD CONSTRAINT fk_exam_created_by FOREIGN KEY (created_by) REFERENCES sys_user(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='exam_answer' AND constraint_name='fk_exam_answer_marked_by')=0, 'ALTER TABLE exam_answer ADD CONSTRAINT fk_exam_answer_marked_by FOREIGN KEY (marked_by) REFERENCES sys_user(id)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;

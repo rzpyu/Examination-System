@@ -1,0 +1,65 @@
+server:
+  shutdown: graceful
+  address: 0.0.0.0
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:h2}
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  task:
+    scheduling:
+      pool:
+        size: 4
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:db/schema.sql
+      continue-on-error: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  mapper-locations: classpath:mapper/*.xml
+
+exam:
+  trusted-proxy-cidrs: ${EXAM_TRUSTED_PROXY_CIDRS:10.244.0.0/16}
+  registration-enabled: ${EXAM_REGISTRATION_ENABLED:false}
+  cors-origins: ${EXAM_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  jwt-secret: ${EXAM_JWT_SECRET}
+  jwt-expire-hours: 24
+  bootstrap-admin-password: ${EXAM_BOOTSTRAP_ADMIN_PASSWORD:}
+  demo-data: ${EXAM_DEMO_DATA:false}
+  demo-user-password: ${EXAM_DEMO_USER_PASSWORD:}
+  # PDF 导出用的中文字体，留空时依次尝试 classpath:fonts/ 与系统字体目录；.ttc 可带 ",0" 选择子字体
+  pdf-font-path: ${EXAM_PDF_FONT_PATH:}
+
+springdoc:
+  api-docs:
+    enabled: false
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: '%5p [request:%X{requestId:-none}]'

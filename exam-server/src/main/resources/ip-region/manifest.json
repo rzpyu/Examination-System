@@ -1,0 +1,20 @@
+{
+  "upstream": "https://github.com/lionsoul2014/ip2region",
+  "commit": "cba49ef11b4051bc25334a3c5712715d636de90d",
+  "retrievedAt": "2026-11-23",
+  "sdk": "org.lionsoul:ip2region:3.3.8",
+  "files": [
+    {
+      "file": "ip2region_v4.xdb",
+      "bytes": 11123810,
+      "sha256": "4ed5d3398f0a72346a6cec780c57601bb6977fa4f29e9682cd60a66e3478c542",
+      "source": "https://raw.githubusercontent.com/lionsoul2014/ip2region/cba49ef11b4051bc25334a3c5712715d636de90d/data/ip2region_v4.xdb"
+    },
+    {
+      "file": "ip2region_v6.xdb",
+      "bytes": 37283761,
+      "sha256": "1f0be1ffbbc3e4eeef10f354e01355f22f57ec649a496a17fd602539f3d384c1",
+      "source": "https://raw.githubusercontent.com/lionsoul2014/ip2region/cba49ef11b4051bc25334a3c5712715d636de90d/data/ip2region_v6.xdb"
+    }
+  ]
+}

@@ -1,0 +1,1369 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "name": "exam-runtime",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod"
+        }
+      },
+      "automountServiceAccountToken": false
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "tiku-data",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod"
+        }
+      },
+      "spec": {
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "resources": {
+          "requests": {
+            "storage": "50Gi"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "yonghu",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "yonghu"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "yonghu"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "yonghu",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "yonghu"
+        },
+        "annotations": {
+          "exam.xxhf/module-name": "用户与班级"
+        }
+      },
+      "spec": {
+        "replicas": 0,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "yonghu"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "yonghu",
+              "app.kubernetes.io/part-of": "xxhf-prod"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "exam-runtime",
+            "automountServiceAccountToken": false,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "fsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "yonghu",
+                "image": "example.com/your-project/exam-server:latest",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "name": "http",
+                    "containerPort": 8080
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "TZ",
+                    "value": "Asia/Shanghai"
+                  },
+                  {
+                    "name": "SPRING_PROFILES_ACTIVE",
+                    "value": "mysql"
+                  },
+                  {
+                    "name": "SPRING_SQL_INIT_MODE",
+                    "value": "never"
+                  },
+                  {
+                    "name": "EXAM_DEMO_DATA",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_SCHEDULER_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_PDF_FONT_PATH",
+                    "value": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0"
+                  },
+                  {
+                    "name": "JAVA_TOOL_OPTIONS",
+                    "value": "-Xms128m -Xmx768m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -Djava.awt.headless=true"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "exam-db-secrets"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "exam-app-secrets"
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "384Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 60
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/api/health/live",
+                    "port": "http"
+                  },
+                  "periodSeconds": 15,
+                  "failureThreshold": 6
+                },
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/data",
+                    "subPath": "data"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/uploads",
+                    "subPath": "uploads"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {
+                  "sizeLimit": "512Mi"
+                }
+              },
+              {
+                "name": "files",
+                "persistentVolumeClaim": {
+                  "claimName": "tiku-data"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "tiku",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "tiku"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "tiku"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "tiku",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "tiku"
+        },
+        "annotations": {
+          "exam.xxhf/module-name": "题库与知识点"
+        }
+      },
+      "spec": {
+        "replicas": 0,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "tiku"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "tiku",
+              "app.kubernetes.io/part-of": "xxhf-prod"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "exam-runtime",
+            "automountServiceAccountToken": false,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "fsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "tiku",
+                "image": "example.com/your-project/exam-server:latest",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "name": "http",
+                    "containerPort": 8080
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "TZ",
+                    "value": "Asia/Shanghai"
+                  },
+                  {
+                    "name": "SPRING_PROFILES_ACTIVE",
+                    "value": "mysql"
+                  },
+                  {
+                    "name": "SPRING_SQL_INIT_MODE",
+                    "value": "never"
+                  },
+                  {
+                    "name": "EXAM_DEMO_DATA",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_SCHEDULER_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_PDF_FONT_PATH",
+                    "value": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0"
+                  },
+                  {
+                    "name": "JAVA_TOOL_OPTIONS",
+                    "value": "-Xms128m -Xmx768m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -Djava.awt.headless=true"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "exam-db-secrets"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "exam-app-secrets"
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "384Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 60
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/api/health/live",
+                    "port": "http"
+                  },
+                  "periodSeconds": 15,
+                  "failureThreshold": 6
+                },
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/data",
+                    "subPath": "data"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/uploads",
+                    "subPath": "uploads"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {
+                  "sizeLimit": "512Mi"
+                }
+              },
+              {
+                "name": "files",
+                "persistentVolumeClaim": {
+                  "claimName": "tiku-data"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "shijuan",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "shijuan"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "shijuan"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "shijuan",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "shijuan"
+        },
+        "annotations": {
+          "exam.xxhf/module-name": "试卷"
+        }
+      },
+      "spec": {
+        "replicas": 0,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "shijuan"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "shijuan",
+              "app.kubernetes.io/part-of": "xxhf-prod"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "exam-runtime",
+            "automountServiceAccountToken": false,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "fsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "shijuan",
+                "image": "example.com/your-project/exam-server:latest",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "name": "http",
+                    "containerPort": 8080
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "TZ",
+                    "value": "Asia/Shanghai"
+                  },
+                  {
+                    "name": "SPRING_PROFILES_ACTIVE",
+                    "value": "mysql"
+                  },
+                  {
+                    "name": "SPRING_SQL_INIT_MODE",
+                    "value": "never"
+                  },
+                  {
+                    "name": "EXAM_DEMO_DATA",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_SCHEDULER_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_PDF_FONT_PATH",
+                    "value": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0"
+                  },
+                  {
+                    "name": "JAVA_TOOL_OPTIONS",
+                    "value": "-Xms128m -Xmx768m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -Djava.awt.headless=true"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "exam-db-secrets"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "exam-app-secrets"
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "384Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 60
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/api/health/live",
+                    "port": "http"
+                  },
+                  "periodSeconds": 15,
+                  "failureThreshold": 6
+                },
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/data",
+                    "subPath": "data"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/uploads",
+                    "subPath": "uploads"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {
+                  "sizeLimit": "512Mi"
+                }
+              },
+              {
+                "name": "files",
+                "persistentVolumeClaim": {
+                  "claimName": "tiku-data"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "kaoshi",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "kaoshi"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "kaoshi"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "kaoshi",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "kaoshi"
+        },
+        "annotations": {
+          "exam.xxhf/module-name": "考试与考生"
+        }
+      },
+      "spec": {
+        "replicas": 0,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "kaoshi"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "kaoshi",
+              "app.kubernetes.io/part-of": "xxhf-prod"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "exam-runtime",
+            "automountServiceAccountToken": false,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "fsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "kaoshi",
+                "image": "example.com/your-project/exam-server:latest",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "name": "http",
+                    "containerPort": 8080
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "TZ",
+                    "value": "Asia/Shanghai"
+                  },
+                  {
+                    "name": "SPRING_PROFILES_ACTIVE",
+                    "value": "mysql"
+                  },
+                  {
+                    "name": "SPRING_SQL_INIT_MODE",
+                    "value": "never"
+                  },
+                  {
+                    "name": "EXAM_DEMO_DATA",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_SCHEDULER_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "EXAM_PDF_FONT_PATH",
+                    "value": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0"
+                  },
+                  {
+                    "name": "JAVA_TOOL_OPTIONS",
+                    "value": "-Xms128m -Xmx768m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -Djava.awt.headless=true"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "exam-db-secrets"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "exam-app-secrets"
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "384Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 60
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/api/health/live",
+                    "port": "http"
+                  },
+                  "periodSeconds": 15,
+                  "failureThreshold": 6
+                },
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/data",
+                    "subPath": "data"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/uploads",
+                    "subPath": "uploads"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {
+                  "sizeLimit": "512Mi"
+                }
+              },
+              {
+                "name": "files",
+                "persistentVolumeClaim": {
+                  "claimName": "tiku-data"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "yuejuan",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "yuejuan"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "yuejuan"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "yuejuan",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "yuejuan"
+        },
+        "annotations": {
+          "exam.xxhf/module-name": "阅卷与成绩分析"
+        }
+      },
+      "spec": {
+        "replicas": 0,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "yuejuan"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "yuejuan",
+              "app.kubernetes.io/part-of": "xxhf-prod"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "exam-runtime",
+            "automountServiceAccountToken": false,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "fsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "yuejuan",
+                "image": "example.com/your-project/exam-server:latest",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "name": "http",
+                    "containerPort": 8080
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "TZ",
+                    "value": "Asia/Shanghai"
+                  },
+                  {
+                    "name": "SPRING_PROFILES_ACTIVE",
+                    "value": "mysql"
+                  },
+                  {
+                    "name": "SPRING_SQL_INIT_MODE",
+                    "value": "never"
+                  },
+                  {
+                    "name": "EXAM_DEMO_DATA",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_SCHEDULER_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_PDF_FONT_PATH",
+                    "value": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0"
+                  },
+                  {
+                    "name": "JAVA_TOOL_OPTIONS",
+                    "value": "-Xms128m -Xmx768m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -Djava.awt.headless=true"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "exam-db-secrets"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "exam-app-secrets"
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "384Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 60
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/api/health/live",
+                    "port": "http"
+                  },
+                  "periodSeconds": 15,
+                  "failureThreshold": 6
+                },
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/data",
+                    "subPath": "data"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/uploads",
+                    "subPath": "uploads"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {
+                  "sizeLimit": "512Mi"
+                }
+              },
+              {
+                "name": "files",
+                "persistentVolumeClaim": {
+                  "claimName": "tiku-data"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "guanli",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "guanli"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "guanli"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "guanli",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "guanli"
+        },
+        "annotations": {
+          "exam.xxhf/module-name": "综合管理与日志"
+        }
+      },
+      "spec": {
+        "replicas": 0,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "guanli"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "guanli",
+              "app.kubernetes.io/part-of": "xxhf-prod"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "exam-runtime",
+            "automountServiceAccountToken": false,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "fsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "guanli",
+                "image": "example.com/your-project/exam-server:latest",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "name": "http",
+                    "containerPort": 8080
+                  }
+                ],
+                "env": [
+                  {
+                    "name": "TZ",
+                    "value": "Asia/Shanghai"
+                  },
+                  {
+                    "name": "SPRING_PROFILES_ACTIVE",
+                    "value": "mysql"
+                  },
+                  {
+                    "name": "SPRING_SQL_INIT_MODE",
+                    "value": "never"
+                  },
+                  {
+                    "name": "EXAM_DEMO_DATA",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_SCHEDULER_ENABLED",
+                    "value": "false"
+                  },
+                  {
+                    "name": "EXAM_PDF_FONT_PATH",
+                    "value": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0"
+                  },
+                  {
+                    "name": "JAVA_TOOL_OPTIONS",
+                    "value": "-Xms128m -Xmx768m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -Djava.awt.headless=true"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "exam-db-secrets"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "exam-app-secrets"
+                    }
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "384Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 60
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/api/health/live",
+                    "port": "http"
+                  },
+                  "periodSeconds": 15,
+                  "failureThreshold": 6
+                },
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/data",
+                    "subPath": "data"
+                  },
+                  {
+                    "name": "files",
+                    "mountPath": "/opt/exam/exam-server/uploads",
+                    "subPath": "uploads"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {
+                  "sizeLimit": "512Mi"
+                }
+              },
+              {
+                "name": "files",
+                "persistentVolumeClaim": {
+                  "claimName": "tiku-data"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "web-nginx",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod"
+        }
+      },
+      "data": {
+        "nginx.conf": "pid /tmp/nginx.pid;\nerror_log /dev/stderr warn;\nevents { worker_connections 1024; }\nhttp {\n  include /etc/nginx/mime.types;\n  client_max_body_size 20m;\n  client_body_temp_path /tmp/client_body;\n  proxy_temp_path /tmp/proxy;\n  fastcgi_temp_path /tmp/fastcgi;\n  uwsgi_temp_path /tmp/uwsgi;\n  scgi_temp_path /tmp/scgi;\n  map $uri $backend {\n    default guanli.xxhf-prod.svc.cluster.local:8080;\n    ~^/api/(auth|users|students|classes)(/|$) yonghu.xxhf-prod.svc.cluster.local:8080;\n    ~^/api/(questions|question-media|question-categories|knowledge-points)(/|$) tiku.xxhf-prod.svc.cluster.local:8080;\n    ~^/api/lifecycle/questions(/|$) tiku.xxhf-prod.svc.cluster.local:8080;\n    ~^/api/(papers)(/|$) shijuan.xxhf-prod.svc.cluster.local:8080;\n    ~^/api/lifecycle/papers(/|$) shijuan.xxhf-prod.svc.cluster.local:8080;\n    ~^/api/(exams|student)(/|$) kaoshi.xxhf-prod.svc.cluster.local:8080;\n    ~^/api/lifecycle/exams(/|$) kaoshi.xxhf-prod.svc.cluster.local:8080;\n    ~^/api/(marking|scores|analysis)(/|$) yuejuan.xxhf-prod.svc.cluster.local:8080;\n  }\n  resolver kube-dns.kube-system.svc.cluster.local valid=30s ipv6=off;\n  server {\n    listen 8080;\n    root /opt/exam/exam-web/dist;\n    index index.html;\n    location = /healthz { access_log off; return 200 'ok'; }\n    location /api/ {\n      proxy_pass http://$backend$request_uri;\n      proxy_http_version 1.1;\n      proxy_set_header Host $host;\n      proxy_set_header X-Real-IP $remote_addr;\n      proxy_set_header X-Forwarded-For $remote_addr;\n      proxy_set_header X-Forwarded-Proto $scheme;\n      proxy_read_timeout 120s;\n    }\n    location ~ ^/(swagger-ui|swagger-ui\\.html|v3/api-docs|h2-console) { return 404; }\n    location / { try_files $uri $uri/ /index.html; }\n  }\n}"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "web",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "web"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "web"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 80,
+            "targetPort": "http"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "web",
+        "namespace": "xxhf-prod",
+        "labels": {
+          "app.kubernetes.io/part-of": "xxhf-prod",
+          "app": "web"
+        },
+        "annotations": {
+          "exam.xxhf/module-name": "前端与接口路由"
+        }
+      },
+      "spec": {
+        "replicas": 0,
+        "selector": {
+          "matchLabels": {
+            "app": "web"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "web",
+              "app.kubernetes.io/part-of": "xxhf-prod"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "exam-runtime",
+            "automountServiceAccountToken": false,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "web",
+                "image": "example.com/your-project/exam-web:latest",
+                "imagePullPolicy": "IfNotPresent",
+                "ports": [
+                  {
+                    "name": "http",
+                    "containerPort": 8080
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "50m",
+                    "memory": "64Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "1Gi"
+                  }
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": "http"
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "name": "tmp",
+                    "mountPath": "/tmp"
+                  },
+                  {
+                    "name": "config",
+                    "mountPath": "/etc/nginx/nginx.conf",
+                    "subPath": "nginx.conf"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tmp",
+                "emptyDir": {}
+              },
+              {
+                "name": "config",
+                "configMap": {
+                  "name": "web-nginx"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

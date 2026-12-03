@@ -1,0 +1,15 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createQuestionNavigation} from '../src/utils/questionNavigation.js'
+function fixture(){
+ const qs=[{questionId:106,questionType:'SINGLE',studentAnswer:''},{questionId:521,questionType:'MULTIPLE',studentAnswer:''},{questionId:800,questionType:'FILL',studentAnswer:''},{questionId:1500,questionType:'JUDGE',studentAnswer:''}]
+ let active=qs[0],locked=false,empty=0,last=0,id=0;const tasks=new Map()
+ const nav=createQuestionNavigation({questions:()=>qs,current:()=>active,select:q=>active=q,locked:()=>locked,onEmpty:()=>empty++,onLast:()=>last++,schedule:f=>{tasks.set(++id,f);return id},cancel:i=>tasks.delete(i)})
+ return {qs,nav,get active(){return active},get empty(){return empty},get last(){return last},lock(v){locked=v},flush(){const callbacks=[...tasks.values()];tasks.clear();callbacks.forEach(f=>f())}}
+}
+test('previous/next use actual paper order and never wrap at boundaries',()=>{const f=fixture();assert.equal(f.nav.move(-1),false);assert.equal(f.nav.move(1),true);assert.equal(f.active.questionId,521);f.nav.go(1500);assert.equal(f.nav.move(1),false);assert.equal(f.active.questionId,1500);assert.equal(f.nav.go(999),false)})
+test('single and judge advance after answer; multi and all text types require explicit completion',()=>{const f=fixture();f.active.studentAnswer='A';f.nav.answered();assert.equal(f.active.questionId,106);f.flush();assert.equal(f.active.questionId,521);for(const type of ['MULTIPLE','FILL','ESSAY','TERM','COMMAND']){f.active.questionType=type;f.active.studentAnswer='answer';f.nav.answered();f.flush();assert.equal(f.active.questionId,521)}f.nav.complete();assert.equal(f.active.questionId,800)})
+test('manual navigation cancels pending auto-next and rapid answer changes schedule once',()=>{const f=fixture();f.active.studentAnswer='A';f.nav.answered();f.active.studentAnswer='B';f.nav.answered();f.nav.go(800);f.flush();assert.equal(f.active.questionId,800);f.nav.go(106);f.nav.answered();f.nav.answered();f.flush();assert.equal(f.active.questionId,521);assert.equal(f.qs[0].studentAnswer,'B')})
+test('empty completion stays on current, last completion never wraps or submits',()=>{const f=fixture();f.nav.complete();assert.equal(f.empty,1);assert.equal(f.active.questionId,106);f.nav.go(1500);f.active.studentAnswer='A';f.nav.answered();f.flush();assert.equal(f.last,1);assert.equal(f.active.questionId,1500)})
+test('time/fullscreen/submission lock blocks arrows, number navigation and delayed advance',()=>{const f=fixture();f.active.studentAnswer='A';f.nav.answered();f.lock(true);f.flush();assert.equal(f.active.questionId,106);assert.equal(f.nav.move(1),false);assert.equal(f.nav.go(800),false);assert.equal(f.nav.complete(),false);f.lock(false);assert.equal(f.nav.move(1),true)})
+test('dispose or focus loss cancels pending auto-next without mutating answers',()=>{const f=fixture();f.active.studentAnswer='A';f.nav.answered();f.nav.cancel();f.flush();assert.equal(f.active.questionId,106);assert.equal(f.active.studentAnswer,'A')})

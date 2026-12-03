@@ -1,0 +1,18 @@
+# Local build output and secrets
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+target/
+data/
+*.log
+*.sql.gz
+*.sql.bak
+*.tar
+*.tar.gz
+*.zip
+*.key
+*.pem
+*.credentials.json
+exam-server/src/main/resources/ip-region/*.xdb
